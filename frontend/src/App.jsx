@@ -287,7 +287,7 @@ function TerminalView() {
         </div>
       </div>
 
-      {/* Kotak output terminal: klik area mana saja langsung fokus ke input */}
+      {/* Kotak output terminal + input langsung di dalam layar */}
       <div
         className="term-output-box"
         style={{ ...styles.termOutput, cursor: "text" }}
@@ -299,44 +299,45 @@ function TerminalView() {
           </span>
         ))}
 
-        {/* Baris status aktif: spinner saat jalan / kursor kedip saat siap */}
         {isRunning ? (
           <div style={{ color: "#38bdf8", marginTop: 4 }}>
             {spinnerFrames[spinnerIdx]} Menjalankan perintah...
           </div>
         ) : (
-          <span style={{ color: "#4ade80" }}>
-            {wsConnected && <span className="term-cursor" />}
-          </span>
+          <form
+            onSubmit={sendCommand}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              marginTop: 2,
+            }}
+          >
+            <span style={{ color: "#4ade80" }}>$</span>
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              autoFocus
+              spellCheck={false}
+              style={{
+                flex: 1,
+                background: "transparent",
+                border: "none",
+                outline: "none",
+                color: "#e2e8f0",
+                fontFamily: "Consolas, monospace",
+                fontSize: 13,
+                padding: 0,
+                caretColor: "#38bdf8",
+              }}
+            />
+          </form>
         )}
         <div ref={bottomRef} />
       </div>
-
-      {/* Form input perintah */}
-      <form className="action-bar" onSubmit={sendCommand} style={styles.termForm}>
-        <span style={{ color: "#38bdf8", fontFamily: "monospace" }}>
-          {isRunning ? spinnerFrames[spinnerIdx] : "$"}
-        </span>
-        <input
-          ref={inputRef}
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Ketik perintah (misal: ls -la, docker node ls, clear)..."
-          style={styles.termInput}
-          autoFocus
-        />
-        <button
-          type="submit"
-          style={{
-            ...styles.termBtn,
-            opacity: isRunning ? 0.6 : 1,
-          }}
-        >
-          {isRunning ? "Proses..." : "Kirim"}
-        </button>
-      </form>
     </div>
   );
 }
