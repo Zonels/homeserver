@@ -13,6 +13,7 @@ import time
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 # --- 2. INISIALISASI SERVER & CORS ---
 app = FastAPI()
@@ -353,3 +354,7 @@ def api_delete_file(target: str = "stb1", path: str = ""):
     else:
         raise HTTPException(status_code=404, detail="Path tidak ditemukan")
     return {"ok": True}
+
+DIST_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+if os.path.isdir(DIST_DIR):
+    app.mount("/", StaticFiles(directory=DIST_DIR, html=True), name="frontend")
