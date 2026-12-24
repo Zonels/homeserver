@@ -66,6 +66,13 @@ function Dropdown({ options, value, onChange, placeholder = "Pilih menu" }) {
   );
 }
 
+function formatSpeed(kbps) {
+  if (kbps == null) return "--";
+  return kbps >= 1024
+    ? `${(kbps / 1024).toFixed(2)} MB/s`
+    : `${kbps.toFixed(1)} KB/s`;
+}
+
 // --- 3. KOMPONEN KARTU MONITORING NODE (STB-1 / STB-2) ---
 // Menampilkan status online, suhu CPU, beban CPU, dan RAM untuk satu STB
 function NodeCard({ title, role, metrics, online }) {
@@ -100,6 +107,26 @@ function NodeCard({ title, role, metrics, online }) {
           <div style={styles.value}>
             {metrics?.ram
               ? `${metrics.ram.used_mb} / ${metrics.ram.total_mb} MB`
+              : "--"}
+          </div>
+        </div>
+        <div>
+          <div style={styles.label}>Download</div>
+          <div style={{ ...styles.value, color: "#38bdf8" }}>
+            ↓ {formatSpeed(metrics?.network?.rx_kbps)}
+          </div>
+        </div>
+        <div>
+          <div style={styles.label}>Upload</div>
+          <div style={{ ...styles.value, color: "#a78bfa" }}>
+            ↑ {formatSpeed(metrics?.network?.tx_kbps)}
+          </div>
+        </div>
+        <div>
+          <div style={styles.label}>Total Trafik</div>
+          <div style={{ ...styles.value, fontSize: 15 }}>
+            {metrics?.network
+              ? `↓ ${metrics.network.total_rx_mb} / ↑ ${metrics.network.total_tx_mb} MB`
               : "--"}
           </div>
         </div>
@@ -214,7 +241,11 @@ function TerminalView() {
       </div>
 
       {/* Form input perintah */}
-      <form className="action-bar" onSubmit={sendCommand} style={styles.termForm}>
+      <form
+        className="action-bar"
+        onSubmit={sendCommand}
+        style={styles.termForm}
+      >
         <span style={{ color: "#38bdf8", fontFamily: "monospace" }}>$</span>
         <input
           type="text"
@@ -477,7 +508,9 @@ function FileManagerView() {
               height: 300,
             }}
           />
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+          <div
+            style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}
+          >
             <button type="button" onClick={saveFile} style={styles.termBtn}>
               Simpan
             </button>

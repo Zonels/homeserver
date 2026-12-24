@@ -9,6 +9,7 @@ import urllib.parse         # Untuk menyusun parameter query URL saat akses file
 import os                   # Untuk membaca/membuat folder dan file lokal
 import shutil               # Untuk menghapus folder beserta isinya
 import shlex
+import time
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,6 +63,37 @@ def get_cpu_temp():
     except Exception:
         return None
 
+# --- PENYIMPAN DATA TRAFIK SEBELUMNYA ---
+_prev_net = {"rx": 0, "tx": 0, "time": 0.0}
+
+def get_network_stats():
+    global _prev_net
+    now = time.monotonic()
+    counters = psutil.net_io_counters()
+    rx_bytes = counters.bytes_recv
+    tx_bytes = counters.bytes_sent
+
+    if _prev_net["time"] == 0.0:
+        _prev_net = {"rx": rx_bytes, "tx": tx_bytes, "time": now}
+        return {
+            "rx_kbps": 0.0,
+            "tx_kbps": 0.0,
+            "total_rx_mb": round(rx_bytes / (1024 ** 2), 1),
+            "total_tx_mb": round(tx_bytes / (1024 ** 2), 1),
+        }
+
+    elapsed = max(now - _prev_net["time"], 0.001)
+    rx_kbps = max(0.0, (rx_bytes - _prev_net["rx"]) / elapsed / 1024)
+    tx_kbps = max(0.0, (tx_bytes - _prev_net["tx"]) / elapsed / 1024)
+
+    _prev_net = {"rx": rx_bytes, "tx": tx_bytes, "time": now}
+    return {
+        "rx_kbps": round(rx_kbps, 1),
+        "tx_kbps": round(tx_kbps, 1),
+        "total_rx_mb": round(rx_bytes / (1024 ** 2), 1),
+        "total_tx_mb": round(tx_bytes / (1024 ** 2), 1),
+    }
+
 
 # --- 6. FUNGSI PENGUMPUL DATA MONITORING (STB-1 & SWARM) ---
 def collect_metrics():
@@ -91,7 +123,7 @@ def collect_metrics():
         except Exception:
             pass
 
-    return {
+   return {
         "stb1": {
             "online": True,
             "temp_c": get_cpu_temp(),
@@ -101,6 +133,7 @@ def collect_metrics():
                 "total_mb": round(vm.total / (1024 ** 2)),
                 "percent": vm.percent,
             },
+            "network": get_network_stats(),
         },
         "stb2": fetch_stb2_metrics(),
         "nodes": nodes,
