@@ -137,22 +137,39 @@ function NodeCard({ title, role, metrics, online }) {
 
 // --- 4. KOMPONEN MENU TERMINAL ---
 // Membuka koneksi WebSocket terpisah ke /ws/terminal untuk menjalankan perintah di STB-1, STB-2, atau keduanya
+// --- 4. KOMPONEN MENU TERMINAL ---
 function TerminalView() {
-  const [logs, setLogs] = useState([]); // Riwayat teks output terminal
-  const [input, setInput] = useState(""); // Teks perintah yang sedang diketik
-  const [target, setTarget] = useState("stb1"); // Target node aktif (default: stb1)
+  const [logs, setLogs] = useState([]);
+  const [input, setInput] = useState("");
+  const [target, setTarget] = useState("stb1");
   const [wsConnected, setWsConnected] = useState(false);
-  const wsRef = useRef(null); // Simpan objek WebSocket agar bisa dipakai di sendCommand
-  const bottomRef = useRef(null); // Penanda baris paling bawah untuk auto-scroll
+  const [isRunning, setIsRunning] = useState(false);
+  const [spinnerIdx, setSpinnerIdx] = useState(0);
+  const [history, setHistory] = useState([]);
+  const [historyIdx, setHistoryIdx] = useState(-1);
 
-  // Pilihan target node di dropdown header terminal
+  const wsRef = useRef(null);
+  const bottomRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const spinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
   const targetOptions = [
     { label: "STB-1 (Lokal)", value: "stb1" },
     { label: "STB-2 (SSH)", value: "stb2" },
     { label: "Semua Node", value: "all" },
   ];
 
-  // Buka koneksi WebSocket saat menu Terminal dibuka
+  // Animasi spinner saat perintah masih dieksekusi backend
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = setInterval(() => {
+      setSpinnerIdx((prev) => (prev + 1) % spinnerFrames.length);
+    }, 80);
+    return () => clearInterval(timer);
+  }, [isRunning]);
+
+  // Koneksi WebSocket terminal
   useEffect(() => {
     const ws = new WebSocket(
       `ws://${window.location.hostname}:8000/ws/terminal`,
@@ -160,40 +177,78 @@ function TerminalView() {
     wsRef.current = ws;
 
     ws.onopen = () => setWsConnected(true);
-    ws.onclose = () => setWsConnected(false);
+    ws.onclose = () => {
+      setWsConnected(false);
+      setIsRunning(false);
+    };
     ws.onmessage = (event) => {
-      // Sinyal khusus dari backend untuk membersihkan layar (saat ketik "clear")
       if (event.data === "__CLEAR__") {
         setLogs([]);
+        setIsRunning(false);
         return;
       }
-      setLogs((prev) => [...prev, event.data]); // Tambahkan teks baru ke baris bawah
+
+      setLogs((prev) => [...prev, event.data]);
+
+      // Matikan spinner begitu prompt akhir dari backend masuk
+      if (
+        event.data.includes("# ") ||
+        event.data.includes("timeout") ||
+        event.data.includes("error]")
+      ) {
+        setIsRunning(false);
+      }
     };
 
-    // Tutup koneksi WebSocket saat user pindah ke menu lain
     return () => {
       ws.onclose = null;
       ws.close();
     };
   }, []);
 
-  // Otomatis scroll ke paling bawah setiap ada output baru
+  // Auto-scroll ke bawah tiap ada output baru
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [logs]);
+  }, [logs, isRunning]);
 
-  // Fungsi kirim perintah saat user tekan Enter atau klik tombol "Kirim"
   const sendCommand = (e) => {
-    e.preventDefault(); // Cegah browser me-refresh halaman
-    if (!input.trim() || !wsRef.current || !wsConnected) return;
+    e.preventDefault();
+    const cmd = input.trim();
+    if (!cmd || !wsRef.current || !wsConnected) return;
 
-    // Tampilkan perintah yang diketik di layar terminal lengkap dengan label target
     const label = target === "all" ? "ALL" : target.toUpperCase();
-    setLogs((prev) => [...prev, `[${label}] $ ${input}\n`]);
+    setLogs((prev) => [...prev, `\n[${label}] $ ${cmd}\n`]);
+    setHistory((prev) => [cmd, ...prev]);
+    setHistoryIdx(-1);
 
-    // Kirim data JSON ke backend (dibaca di terminal_endpoint main.py)
-    wsRef.current.send(JSON.stringify({ target, cmd: input }));
-    setInput(""); // Kosongkan kolom input setelah dikirim
+    if (cmd.toLowerCase() !== "clear") {
+      setIsRunning(true);
+    }
+
+    wsRef.current.send(JSON.stringify({ target, cmd }));
+    setInput("");
+  };
+
+  // Navigasi riwayat perintah pakai tombol panah atas/bawah
+  const handleKeyDown = (e) => {
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (historyIdx + 1 < history.length) {
+        const nextIdx = historyIdx + 1;
+        setHistoryIdx(nextIdx);
+        setInput(history[nextIdx]);
+      }
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (historyIdx > 0) {
+        const nextIdx = historyIdx - 1;
+        setHistoryIdx(nextIdx);
+        setInput(history[nextIdx]);
+      } else {
+        setHistoryIdx(-1);
+        setInput("");
+      }
+    }
   };
 
   return (
@@ -232,31 +287,54 @@ function TerminalView() {
         </div>
       </div>
 
-      {/* Kotak output terminal */}
-      <div className="term-output-box" style={styles.termOutput}>
+      {/* Kotak output terminal: klik area mana saja langsung fokus ke input */}
+      <div
+        className="term-output-box"
+        style={{ ...styles.termOutput, cursor: "text" }}
+        onClick={() => inputRef.current?.focus()}
+      >
         {logs.map((line, i) => (
-          <span key={i}>{line}</span>
+          <span key={i} className="term-line">
+            {line}
+          </span>
         ))}
+
+        {/* Baris status aktif: spinner saat jalan / kursor kedip saat siap */}
+        {isRunning ? (
+          <div style={{ color: "#38bdf8", marginTop: 4 }}>
+            {spinnerFrames[spinnerIdx]} Menjalankan perintah...
+          </div>
+        ) : (
+          <span style={{ color: "#4ade80" }}>
+            {wsConnected && <span className="term-cursor" />}
+          </span>
+        )}
         <div ref={bottomRef} />
       </div>
 
       {/* Form input perintah */}
-      <form
-        className="action-bar"
-        onSubmit={sendCommand}
-        style={styles.termForm}
-      >
-        <span style={{ color: "#38bdf8", fontFamily: "monospace" }}>$</span>
+      <form className="action-bar" onSubmit={sendCommand} style={styles.termForm}>
+        <span style={{ color: "#38bdf8", fontFamily: "monospace" }}>
+          {isRunning ? spinnerFrames[spinnerIdx] : "$"}
+        </span>
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ketik perintah (misal: dir, ls -la, docker node ls, clear)..."
+          onKeyDown={handleKeyDown}
+          placeholder="Ketik perintah (misal: ls -la, docker node ls, clear)..."
           style={styles.termInput}
           autoFocus
         />
-        <button type="submit" style={styles.termBtn}>
-          Kirim
+        <button
+          type="submit"
+          style={{
+            ...styles.termBtn,
+            opacity: isRunning ? 0.6 : 1,
+          }}
+        >
+          {isRunning ? "Proses..." : "Kirim"}
         </button>
       </form>
     </div>
