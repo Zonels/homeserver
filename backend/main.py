@@ -367,7 +367,8 @@ def api_ai_chat(body: ChatBody):
     if not api_key:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY belum diset")
 
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = json.dumps({
         "contents": [{"parts": [{"text": body.prompt}]}]
     }).encode("utf-8")
@@ -391,7 +392,7 @@ def api_ai_chat(body: ChatBody):
         raise HTTPException(status_code=502, detail=f"Gemini API ({e.code}): {err_body}")
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Gagal panggil Gemini API: {e}")
-        
+
 
 # --- 12. SERVE FRONTEND STATIS (DIST) ---
 DIST_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
