@@ -361,6 +361,8 @@ class ChatBody(BaseModel):
     prompt: str
 
 
+import time
+
 @app.post("/api/ai/chat")
 def api_ai_chat(body: ChatBody):
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
@@ -372,29 +374,39 @@ def api_ai_chat(body: ChatBody):
     payload = json.dumps({
         "contents": [{"role": "user", "parts": [{"text": body.prompt}]}],
         "generationConfig": {
-            "thinkingConfig": {"thinkingLevel": "medium"}
+            "thinkingConfig": {"thinkingLevel": "low"}
         }
     }).encode("utf-8")
 
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            result = json.loads(resp.read().decode())
-            reply = result["candidates"][0]["content"]["parts"][0]["text"]
-            return {"reply": reply}
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        raise HTTPException(status_code=502, detail=f"Gemini API ({e.code}): {err_body}")
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Gagal panggil Gemini API: {e}")
+    last_err = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                result = json.loads(resp.read().decode())
+                reply = result["candidates"][0]["content"]["parts"][0]["text"]
+                return {"reply": reply}
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")
+            if e.code in (429, 503, 504) and attempt < 2:
+                last_err = f"Gemini API ({e.code}): {err_body}"
+                time.sleep(2 ** attempt)
+                continue
+            raise HTTPException(status_code=502, detail=f"Gemini API ({e.code}): {err_body}")
+        except Exception as e:
+            last_err = str(e)
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+            raise HTTPException(status_code=502, detail=f"Gagal panggil Gemini API: {last_err}")   
 
 
 # --- 12. SERVE FRONTEND STATIS (DIST) ---
