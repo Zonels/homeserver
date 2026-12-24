@@ -136,12 +136,11 @@ function NodeCard({ title, role, metrics, online }) {
 }
 
 // --- 4. KOMPONEN MENU TERMINAL ---
-// Membuka koneksi WebSocket terpisah ke /ws/terminal untuk menjalankan perintah di STB-1, STB-2, atau keduanya
-// --- 4. KOMPONEN MENU TERMINAL ---
 function TerminalView() {
   const [logs, setLogs] = useState([]);
   const [input, setInput] = useState("");
   const [target, setTarget] = useState("stb1");
+  const [prompt, setPrompt] = useState("root@stb1:/root#");
   const [wsConnected, setWsConnected] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [spinnerIdx, setSpinnerIdx] = useState(0);
@@ -188,11 +187,17 @@ function TerminalView() {
         return;
       }
 
+      const trimmed = event.data.trim();
+      // Tangkap prompt terbaru dari backend (contoh: root@stb1:/etc/netplan#)
+      if (/^root@[^:\s]+:[^#]+#$/.test(trimmed)) {
+        setPrompt(trimmed);
+        setIsRunning(false);
+        return; // Jangan ditulis ulang ke logs biar tidak dobel
+      }
+
       setLogs((prev) => [...prev, event.data]);
 
-      // Matikan spinner begitu prompt akhir dari backend masuk
       if (
-        event.data.includes("# ") ||
         event.data.includes("timeout") ||
         event.data.includes("error]")
       ) {
@@ -216,8 +221,7 @@ function TerminalView() {
     const cmd = input.trim();
     if (!cmd || !wsRef.current || !wsConnected) return;
 
-    const label = target === "all" ? "ALL" : target.toUpperCase();
-    setLogs((prev) => [...prev, `\n[${label}] $ ${cmd}\n`]);
+    setLogs((prev) => [...prev, `${prompt} ${cmd}\n`]);
     setHistory((prev) => [cmd, ...prev]);
     setHistoryIdx(-1);
 
@@ -273,7 +277,10 @@ function TerminalView() {
           <Dropdown
             options={targetOptions}
             value={target}
-            onChange={(val) => setTarget(val)}
+            onChange={(val) => {
+              setTarget(val);
+              setPrompt(`root@${val}:/root#`);
+            }}
           />
           <span
             style={{
@@ -311,9 +318,18 @@ function TerminalView() {
               alignItems: "center",
               gap: 6,
               marginTop: 2,
+              width: "100%",
             }}
           >
-            <span style={{ color: "#4ade80" }}>$</span>
+            <span
+              style={{
+                color: "#4ade80",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}
+            >
+              {prompt}
+            </span>
             <input
               ref={inputRef}
               type="text"
@@ -324,6 +340,7 @@ function TerminalView() {
               spellCheck={false}
               style={{
                 flex: 1,
+                minWidth: 0,
                 background: "transparent",
                 border: "none",
                 outline: "none",
