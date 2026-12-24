@@ -367,10 +367,13 @@ def api_ai_chat(body: ChatBody):
     if not api_key:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY belum diset")
 
-    model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+    model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = json.dumps({
-        "contents": [{"parts": [{"text": body.prompt}]}]
+        "contents": [{"role": "user", "parts": [{"text": body.prompt}]}],
+        "generationConfig": {
+            "thinkingConfig": {"thinkingLevel": "medium"}
+        }
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -383,7 +386,7 @@ def api_ai_chat(body: ChatBody):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             result = json.loads(resp.read().decode())
             reply = result["candidates"][0]["content"]["parts"][0]["text"]
             return {"reply": reply}
