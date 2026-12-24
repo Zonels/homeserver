@@ -355,6 +355,42 @@ def api_delete_file(target: str = "stb1", path: str = ""):
         raise HTTPException(status_code=404, detail="Path tidak ditemukan")
     return {"ok": True}
 
+
+# --- 11. ENDPOINT AI CHAT (GEMINI API) ---
+class ChatBody(BaseModel):
+    prompt: str
+
+
+@app.post("/api/ai/chat")
+def api_ai_chat(body: ChatBody):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY belum diset")
+
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={api_key}"
+    )
+    payload = json.dumps({
+        "contents": [{"parts": [{"text": body.prompt}]}]
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            result = json.loads(resp.read().decode())
+            reply = result["candidates"][0]["content"]["parts"][0]["text"]
+            return {"reply": reply}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Gagal panggil Gemini API: {e}")
+
+
+# --- 12. SERVE FRONTEND STATIS (DIST) ---
 DIST_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
 if os.path.isdir(DIST_DIR):
     app.mount("/", StaticFiles(directory=DIST_DIR, html=True), name="frontend")

@@ -359,7 +359,140 @@ function TerminalView() {
   );
 }
 
-// --- KOMPONEN MENU FILE MANAGER (STB-1 & STB-2) ---
+// --- 5. KOMPONEN MENU AI CHAT (GEMINI API) ---
+function AiChatView() {
+  const [messages, setMessages] = useState([
+    { role: "ai", text: "Halo! Ada yang mau ditanyain soal homeserver?" },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  const sendPrompt = async (e) => {
+    e.preventDefault();
+    const prompt = input.trim();
+    if (!prompt || loading) return;
+
+    setMessages((prev) => [...prev, { role: "user", text: prompt }]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || "Gagal dapat balasan dari server");
+      }
+      setMessages((prev) => [...prev, { role: "ai", text: data.reply }]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { role: "error", text: `Error: ${err.message}` },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={styles.card}>
+      <div style={styles.cardHeader}>
+        <strong style={{ fontSize: 16 }}>AI Assistant (Gemini)</strong>
+        <span style={{ color: "#4ade80", fontSize: 13 }}>● Ready</span>
+      </div>
+
+      <div
+        style={{
+          background: "rgba(15, 23, 42, 0.75)",
+          borderRadius: 10,
+          padding: 14,
+          height: 380,
+          overflowY: "auto",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+          marginTop: 12,
+        }}
+      >
+        {messages.map((m, i) => (
+          <div
+            key={i}
+            style={{
+              alignSelf: m.role === "user" ? "flex-end" : "flex-start",
+              maxWidth: "85%",
+              padding: "10px 14px",
+              borderRadius: 10,
+              fontSize: 14,
+              lineHeight: 1.5,
+              whiteSpace: "pre-wrap",
+              background:
+                m.role === "user"
+                  ? "rgba(56, 189, 248, 0.22)"
+                  : m.role === "error"
+                    ? "rgba(248, 113, 113, 0.2)"
+                    : "rgba(30, 41, 59, 0.9)",
+              border:
+                m.role === "user"
+                  ? "1px solid rgba(56, 189, 248, 0.4)"
+                  : m.role === "error"
+                    ? "1px solid rgba(248, 113, 113, 0.4)"
+                    : "1px solid rgba(148, 163, 184, 0.2)",
+              color: m.role === "error" ? "#fca5a5" : "#e2e8f0",
+            }}
+          >
+            {m.text}
+          </div>
+        ))}
+        {loading && (
+          <div style={{ color: "#38bdf8", fontSize: 13 }}>Lagi mikir...</div>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      <form
+        onSubmit={sendPrompt}
+        style={{ display: "flex", gap: 10, marginTop: 12 }}
+      >
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Tanya sesuatu ke Gemini..."
+          style={{
+            flex: 1,
+            background: "rgba(15, 23, 42, 0.75)",
+            border: "1px solid rgba(148, 163, 184, 0.25)",
+            borderRadius: 8,
+            padding: "10px 12px",
+            color: "#e2e8f0",
+            outline: "none",
+            fontSize: 14,
+          }}
+        />
+        <button
+          type="submit"
+          disabled={loading}
+          style={{
+            ...styles.termBtn,
+            opacity: loading ? 0.6 : 1,
+          }}
+        >
+          {loading ? "Kirim..." : "Kirim"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+// --- 6. KOMPONEN MENU FILE MANAGER (STB-1 & STB-2) ---
 function FileManagerView() {
   const apiBase = `http://${window.location.hostname}:8000`;
   const [target, setTarget] = useState("stb1");
@@ -629,7 +762,7 @@ function FileManagerView() {
   );
 }
 
-// --- 5. KOMPONEN UTAMA DASHBOARD (APP) ---
+// --- 7. KOMPONEN UTAMA DASHBOARD (APP) ---
 export default function App() {
   const [data, setData] = useState(null); // Data metrik & Docker dari backend (/ws)
   const [connected, setConnected] = useState(false); // Status koneksi WebSocket monitoring
@@ -639,7 +772,7 @@ export default function App() {
   const menuOptions = [
     { label: "Monitoring Cluster", value: "cluster" },
     { label: "NAS & Storage", value: "nas" },
-    { label: "AI Ollama", value: "ollama" },
+    { label: "AI Gemini", value: "ollama" },
     { label: "Container & Service", value: "containers" },
     { label: "Terminal", value: "terminal" },
     { label: "File Manager", value: "files" },
@@ -799,23 +932,8 @@ export default function App() {
         </div>
       )}
 
-      {/* --- HALAMAN 3: AI OLLAMA (PLACEHOLDER) --- */}
-      {activeMenu === "ollama" && (
-        <div style={styles.card}>
-          <strong style={{ fontSize: 16 }}>AI Ollama</strong>
-          <p style={styles.desc}>
-            Siap dihubungkan ke endpoint Ollama (contoh{" "}
-            <code>http://IP_SERVER:11434/api/chat</code>). Bisa pakai STB dengan
-            model super kecil atau diarahkan ke PC/laptop di jaringan lokal.
-          </p>
-          <div style={styles.subCard}>
-            <div style={styles.label}>Status Koneksi Ollama</div>
-            <div style={{ ...styles.value, fontSize: 18 }}>
-              Menunggu konfigurasi IP
-            </div>
-          </div>
-        </div>
-      )}
+      {/* --- HALAMAN 3: AI GEMINI --- */}
+      {activeMenu === "ollama" && <AiChatView />}
 
       {/* --- HALAMAN 4: DAFTAR CONTAINER DOCKER --- */}
       {activeMenu === "containers" && (
@@ -867,7 +985,7 @@ export default function App() {
   );
 }
 
-// --- 6. STYLING (CSS-IN-JS, TEMA GLASSMORPHISM) ---
+// --- 8. STYLING (CSS-IN-JS, TEMA GLASSMORPHISM) ---
 const styles = {
   // Latar belakang utama + lapisan gelap transparan agar teks tetap kontras
   page: {
