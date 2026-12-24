@@ -1,0 +1,117 @@
+/* Reset dasar agar ukuran elemen konsisten di semua browser */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Full width (hapus batas 1126px, border samping, dan text-align center bawaan Vite) */
+#root {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  text-align: left;
+}
+
+h1,
+h2 {
+  margin: 0;
+  color: #f8fafc;
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.7);
+  color: #38bdf8;
+}
+
+/* Pembungkus tabel agar di HP/tablet bisa digeser horizontal dengan rapi */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-wrap table {
+  min-width: 420px;
+}
+
+/* Bar tombol + input di Terminal & File Manager */
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.action-bar input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* --- TABLET (lebar layar <= 1024px) --- */
+@media (max-width: 1024px) {
+  .dashboard-page {
+    padding: 16px !important;
+  }
+
+  .dashboard-grid-two {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
+    gap: 12px !important;
+  }
+}
+
+/* --- HP (lebar layar <= 640px) --- */
+@media (max-width: 640px) {
+  .dashboard-page {
+    padding: 12px !important;
+  }
+
+  .dashboard-header {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .dashboard-header-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .dashboard-header-right > div {
+    flex: 1 1 170px;
+  }
+
+  .dashboard-grid-two {
+    grid-template-columns: 1fr !important;
+  }
+
+  .term-output-box {
+    height: 280px !important;
+    font-size: 12px !important;
+  }
+
+  .action-bar button {
+    flex: 1 1 auto;
+  }
+}
