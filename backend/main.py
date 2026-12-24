@@ -363,14 +363,11 @@ class ChatBody(BaseModel):
 
 @app.post("/api/ai/chat")
 def api_ai_chat(body: ChatBody):
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY belum diset")
 
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={api_key}"
-    )
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     payload = json.dumps({
         "contents": [{"parts": [{"text": body.prompt}]}]
     }).encode("utf-8")
@@ -378,7 +375,10 @@ def api_ai_chat(body: ChatBody):
     req = urllib.request.Request(
         url,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
         method="POST",
     )
     try:
@@ -386,9 +386,12 @@ def api_ai_chat(body: ChatBody):
             result = json.loads(resp.read().decode())
             reply = result["candidates"][0]["content"]["parts"][0]["text"]
             return {"reply": reply}
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")
+        raise HTTPException(status_code=502, detail=f"Gemini API ({e.code}): {err_body}")
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Gagal panggil Gemini API: {e}")
-
+        
 
 # --- 12. SERVE FRONTEND STATIS (DIST) ---
 DIST_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
