@@ -63,8 +63,10 @@ def get_cpu_temp():
     except Exception:
         return None
 
+
 # --- PENYIMPAN DATA TRAFIK SEBELUMNYA ---
 _prev_net = {"rx": 0, "tx": 0, "time": 0.0}
+
 
 def get_network_stats():
     global _prev_net
@@ -123,7 +125,7 @@ def collect_metrics():
         except Exception:
             pass
 
-   return {
+    return {
         "stb1": {
             "online": True,
             "temp_c": get_cpu_temp(),
@@ -157,6 +159,7 @@ async def websocket_endpoint(websocket: WebSocket):
         pass
     except Exception as e:
         print("WS ERROR:", repr(e))
+
 
 # --- 8. FUNGSI EKSEKUSI PERINTAH TERMINAL ---
 # Menjalankan perintah langsung di mesin tempat backend berada (PC Windows saat tes / STB-1 nanti)
@@ -197,6 +200,7 @@ def exec_local(cmd: str, cwd: str):
     return clean_out, res.returncode, new_cwd
 
 
+# Menjalankan perintah di STB-2 lewat jalur SSH tanpa password (pakai SSH key)
 def exec_stb2(cmd: str, cwd: str):
     wrapped = (
         f'cd {shlex.quote(cwd)} 2>/dev/null || cd /root; '
@@ -207,9 +211,9 @@ def exec_stb2(cmd: str, cwd: str):
     res = subprocess.run(
         [
             "ssh",
-            "-o", "BatchMode=yes",
-            "-o", "ConnectTimeout=5",
-            "-o", "StrictHostKeyChecking=no",
+            "-o", "BatchMode=yes",             # Gagal langsung jika diminta password (biar tidak nyangkut)
+            "-o", "ConnectTimeout=5",          # Maksimal tunggu koneksi 5 detik
+            "-o", "StrictHostKeyChecking=no",  # Tidak tanya konfirmasi fingerprint SSH
             STB2_SSH,
             wrapped,
         ],
@@ -221,23 +225,6 @@ def exec_stb2(cmd: str, cwd: str):
     raw_out = (res.stdout or "") + (res.stderr or "")
     clean_out, new_cwd = parse_cwd_output(raw_out, cwd)
     return clean_out, res.returncode, new_cwd
-
-# Menjalankan perintah di STB-2 lewat jalur SSH tanpa password (pakai SSH key)
-def exec_stb2(cmd: str):
-    return subprocess.run(
-        [
-            "ssh",
-            "-o", "BatchMode=yes",             # Gagal langsung jika diminta password (biar tidak nyangkut)
-            "-o", "ConnectTimeout=5",          # Maksimal tunggu koneksi 5 detik
-            "-o", "StrictHostKeyChecking=no",  # Tidak tanya konfirmasi fingerprint SSH
-            STB2_SSH,
-            cmd,
-        ],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        timeout=30,
-    )
 
 
 # --- 9. ENDPOINT WEBSOCKET TERMINAL (/ws/terminal) ---
@@ -293,6 +280,7 @@ async def terminal_endpoint(websocket: WebSocket):
         pass
     except Exception:
         pass
+
 
 # --- 10. ENDPOINT FILE MANAGER (/api/files/*) ---
 class FileWriteBody(BaseModel):
