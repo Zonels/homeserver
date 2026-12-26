@@ -1,4 +1,4 @@
-# HG680P 2-Node Cluster Dashboard
+# Cluster Dashboard
 
 Dashboard terpusat untuk memantau dan mengelola 2 STB HG680P dalam jaringan Docker Swarm menggunakan FastAPI dan React.
 
